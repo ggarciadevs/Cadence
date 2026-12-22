@@ -6,6 +6,7 @@ import { env } from "./config/env";
 import { prisma } from "./lib/prisma";
 import { AppError, errorHandler } from "./middleware/errorHandler";
 import { authRouter } from "./routes/auth.routes";
+import { uploadsRouter } from "./routes/uploads.routes";
 
 export function createApp() {
   const app = express();
@@ -27,6 +28,7 @@ export function createApp() {
   });
 
   app.use("/api/auth", authRouter);
+  app.use("/api/uploads", uploadsRouter);
 
   app.use((_req, _res, next) => {
     next(new AppError(404, "NOT_FOUND", "Route not found"));
