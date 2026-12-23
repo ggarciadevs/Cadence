@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { CheckCircle2, Disc3, Lock, UploadCloud } from "lucide-react";
+import { useEffect, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -31,7 +32,7 @@ const FILE_SLOTS: SlotConfig[] = [
     label: "Tagged Preview MP3",
     accept: "audio/mpeg,.mp3",
     required: true,
-    hint: "Played publicly on the marketplace (max 25 MB)",
+    hint: "Streamed publicly in catalog (max 25 MB)",
   },
   {
     slot: "untaggedMp3",
@@ -123,17 +124,23 @@ const MUSICAL_KEYS = [
 interface UploadState {
   key: string | null;
   fileName: string | null;
+  sizeLabel: string | null;
   progress: number | null;
   error: string | null;
 }
 
 const INITIAL_UPLOADS: Record<UploadSlot, UploadState> = {
-  coverArt: { key: null, fileName: null, progress: null, error: null },
-  previewMp3: { key: null, fileName: null, progress: null, error: null },
-  untaggedMp3: { key: null, fileName: null, progress: null, error: null },
-  untaggedWav: { key: null, fileName: null, progress: null, error: null },
-  stemsZip: { key: null, fileName: null, progress: null, error: null },
+  coverArt: { key: null, fileName: null, sizeLabel: null, progress: null, error: null },
+  previewMp3: { key: null, fileName: null, sizeLabel: null, progress: null, error: null },
+  untaggedMp3: { key: null, fileName: null, sizeLabel: null, progress: null, error: null },
+  untaggedWav: { key: null, fileName: null, sizeLabel: null, progress: null, error: null },
+  stemsZip: { key: null, fileName: null, sizeLabel: null, progress: null, error: null },
 };
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void }) {
   const [title, setTitle] = useState("");
@@ -142,9 +149,17 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
   const [genre, setGenre] = useState("Trap");
   const [status, setStatus] = useState<"DRAFT" | "PUBLISHED">("PUBLISHED");
   const [uploads, setUploads] = useState<Record<UploadSlot, UploadState>>(INITIAL_UPLOADS);
+  const [coverPreviewUrl, setCoverPreviewUrl] = useState<string | null>(null);
+  const [dragActiveSlot, setDragActiveSlot] = useState<UploadSlot | null>(null);
   const [tiers, setTiers] = useState<TierDraft[]>(INITIAL_TIERS);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+    };
+  }, [coverPreviewUrl]);
 
   const unlocked: Record<LicenseTierType, boolean> = {
     MP3_LEASE: Boolean(uploads.untaggedMp3.key),
@@ -153,14 +168,21 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
     EXCLUSIVE: Boolean(uploads.untaggedMp3.key || uploads.untaggedWav.key),
   };
 
-  async function handleFileSelect(slot: UploadSlot, event: ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    if (!file) return;
+  const uploadedCount = Object.values(uploads).filter((u) => Boolean(u.key)).length;
+  const unlockedCount = Object.values(unlocked).filter(Boolean).length;
 
+  async function processFileUpload(slot: UploadSlot, file: File) {
     setFormError(null);
+
+    if (slot === "coverArt") {
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+      setCoverPreviewUrl(URL.createObjectURL(file));
+    }
+
+    const sizeLabel = formatFileSize(file.size);
     setUploads((prev) => ({
       ...prev,
-      [slot]: { key: null, fileName: file.name, progress: 0, error: null },
+      [slot]: { key: null, fileName: file.name, sizeLabel, progress: 0, error: null },
     }));
 
     try {
@@ -177,10 +199,9 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
 
       setUploads((prev) => ({
         ...prev,
-        [slot]: { key, fileName: file.name, progress: 100, error: null },
+        [slot]: { key, fileName: file.name, sizeLabel, progress: 100, error: null },
       }));
 
-      // Automatically enable the matching tier when a producer uploads its file.
       setTiers((prev) =>
         prev.map((tier) => {
           if (slot === "untaggedMp3" && tier.tierType === "MP3_LEASE") {
@@ -197,14 +218,33 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
       );
     } catch (err) {
       const message =
-        err instanceof ApiError || err instanceof Error
-          ? err.message
-          : "Upload failed";
+        err instanceof ApiError || err instanceof Error ? err.message : "Upload failed";
       setUploads((prev) => ({
         ...prev,
-        [slot]: { key: null, fileName: file.name, progress: null, error: message },
+        [slot]: { key: null, fileName: file.name, sizeLabel, progress: null, error: message },
       }));
     }
+  }
+
+  function handleFileSelect(slot: UploadSlot, event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) void processFileUpload(slot, file);
+  }
+
+  function handleDragOver(slot: UploadSlot, event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    if (dragActiveSlot !== slot) setDragActiveSlot(slot);
+  }
+
+  function handleDragLeave(slot: UploadSlot) {
+    if (dragActiveSlot === slot) setDragActiveSlot(null);
+  }
+
+  function handleDrop(slot: UploadSlot, event: DragEvent<HTMLLabelElement>) {
+    event.preventDefault();
+    setDragActiveSlot(null);
+    const file = event.dataTransfer.files?.[0];
+    if (file) void processFileUpload(slot, file);
   }
 
   function updateTier(tierType: LicenseTierType, patch: Partial<TierDraft>) {
@@ -266,6 +306,8 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
       setTitle("");
       setBpm("140");
       setUploads(INITIAL_UPLOADS);
+      if (coverPreviewUrl) URL.revokeObjectURL(coverPreviewUrl);
+      setCoverPreviewUrl(null);
       setTiers(INITIAL_TIERS);
     } catch (err) {
       setFormError(err instanceof ApiError ? err.message : "Failed to save beat.");
@@ -275,17 +317,31 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
   }
 
   return (
-    <Card>
-      <div className="mb-6">
-        <h2 className="text-xl font-semibold tracking-[-0.02em] text-[#1d1d1f]">
-          Upload New Beat
-        </h2>
-        <p className="mt-1 text-[14px] text-[#6e6e73]">
-          Files upload straight to S3. License tiers unlock automatically as you attach deliverables.
-        </p>
+    <Card className="rounded-[2.5rem] p-6 sm:p-8">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4 border-b border-[#1A1A1A]/10 pb-5">
+        <div>
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#CC5833]">
+            Direct S3 Ingestion Console
+          </p>
+          <h2 className="mt-1.5 text-2xl font-semibold tracking-[-0.025em] text-[#1A1A1A]">
+            Master{" "}
+            <span className="font-serif italic font-medium text-[#2E4036]">
+              Release Builder
+            </span>
+          </h2>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 font-mono text-[11px]">
+          <span className="rounded-full border border-[#1A1A1A]/10 bg-[#F2F0E9] px-3 py-1 text-[#1A1A1A]/75">
+            Files: <strong className="text-[#1A1A1A]">{uploadedCount}/5</strong>
+          </span>
+          <span className="rounded-full border border-[#2E4036]/20 bg-[#2E4036]/10 px-3 py-1 text-[#2E4036]">
+            Tiers Unlocked: <strong>{unlockedCount}/4</strong>
+          </span>
+        </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-7">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div className="sm:col-span-2">
             <Input
@@ -309,11 +365,13 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
           />
 
           <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium text-[#1d1d1f]">Genre</label>
+            <label className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#2E4036]">
+              Genre
+            </label>
             <select
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
-              className="h-11 rounded-xl border border-[#e5e5ea] bg-white px-3 text-[15px] text-[#1d1d1f] focus:border-[#0071e3] focus:outline-none"
+              className="h-11 rounded-2xl border border-[#1A1A1A]/12 bg-[#F2F0E9]/60 px-3.5 text-[14px] text-[#1A1A1A] focus:border-[#2E4036] focus:bg-white focus:outline-none"
             >
               {GENRES.map((g) => (
                 <option key={g} value={g}>
@@ -326,11 +384,13 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <label className="text-[13px] font-medium text-[#1d1d1f]">Musical key</label>
+            <label className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#2E4036]">
+              Musical key
+            </label>
             <select
               value={musicalKey}
               onChange={(e) => setMusicalKey(e.target.value)}
-              className="h-11 rounded-xl border border-[#e5e5ea] bg-white px-3 text-[15px] text-[#1d1d1f] focus:border-[#0071e3] focus:outline-none"
+              className="h-11 rounded-2xl border border-[#1A1A1A]/12 bg-[#F2F0E9]/60 px-3.5 text-[14px] text-[#1A1A1A] focus:border-[#2E4036] focus:bg-white focus:outline-none"
             >
               {MUSICAL_KEYS.map((k) => (
                 <option key={k} value={k}>
@@ -345,65 +405,96 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
             value={status}
             onChange={setStatus}
             options={[
-              { value: "PUBLISHED", label: "Publish Now", description: "Live on marketplace" },
+              { value: "PUBLISHED", label: "Publish Now", description: "Live on catalog" },
               { value: "DRAFT", label: "Save Draft", description: "Only visible to you" },
             ]}
           />
         </div>
 
-        <div className="border-t border-[#e5e5ea] pt-6">
-          <h3 className="text-[15px] font-semibold text-[#1d1d1f]">1. Audio &amp; Cover Files</h3>
+        <div className="border-t border-[#1A1A1A]/10 pt-6">
+          <h3 className="font-mono text-[11px] uppercase tracking-wider text-[#2E4036]">
+            01 · Direct-to-S3 Audio &amp; Cover Dropzones
+          </h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {FILE_SLOTS.map(({ slot, label, accept, required, hint }) => {
               const state = uploads[slot];
               const isUploading = state.progress !== null && state.progress < 100 && !state.error;
+              const isDragging = dragActiveSlot === slot;
               return (
                 <label
                   key={slot}
-                  className="flex cursor-pointer flex-col justify-between rounded-xl border border-[#e5e5ea] bg-[#fbfbfd] p-4 transition-colors hover:border-[#0071e3]/50"
+                  onDragOver={(e) => handleDragOver(slot, e)}
+                  onDragLeave={() => handleDragLeave(slot)}
+                  onDrop={(e) => handleDrop(slot, e)}
+                  className={`group flex cursor-pointer flex-col justify-between rounded-[1.5rem] border border-dashed p-4 transition-all ${
+                    isDragging
+                      ? "border-[#CC5833] bg-[#CC5833]/8"
+                      : state.key
+                        ? "border-[#2E4036]/40 bg-[#2E4036]/[0.05]"
+                        : "border-[#1A1A1A]/20 bg-[#F2F0E9]/50 hover:border-[#CC5833]/60 hover:bg-[#CC5833]/[0.04]"
+                  }`}
                 >
                   <div>
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13px] font-semibold text-[#1d1d1f]">
+                      <span className="text-[13px] font-semibold text-[#1A1A1A]">
                         {label}
                       </span>
                       {state.key ? (
                         <Badge tone="success">Uploaded</Badge>
                       ) : required ? (
-                        <Badge tone="accent">Required</Badge>
+                        <Badge tone="signal">Required</Badge>
                       ) : (
                         <Badge tone="neutral">Optional</Badge>
                       )}
                     </div>
-                    <p className="mt-1 text-[12px] text-[#6e6e73]">{hint}</p>
+                    <p className="mt-1 text-[12px] text-[#1A1A1A]/60">{hint}</p>
                   </div>
 
-                  <div className="mt-3">
+                  {slot === "coverArt" && coverPreviewUrl && (
+                    <div className="mt-3 overflow-hidden rounded-xl border border-[#1A1A1A]/10">
+                      {/* Local blob URL preview before upload completion */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={coverPreviewUrl}
+                        alt="Selected cover art preview"
+                        className="h-24 w-full object-cover"
+                      />
+                    </div>
+                  )}
+
+                  <div className="mt-4 border-t border-[#1A1A1A]/10 pt-3">
                     <input
                       type="file"
                       accept={accept}
-                      onChange={(e) => void handleFileSelect(slot, e)}
+                      onChange={(e) => handleFileSelect(slot, e)}
                       className="sr-only"
                     />
                     {isUploading ? (
-                      <div className="space-y-1">
-                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#e5e5ea]">
+                      <div className="space-y-1.5">
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[#1A1A1A]/10">
                           <div
-                            className="h-full bg-[#0071e3] transition-all"
+                            className="h-full bg-[#CC5833] transition-all"
                             style={{ width: `${state.progress}%` }}
                           />
                         </div>
-                        <p className="text-[11px] text-[#6e6e73]">Uploading {state.progress}%</p>
+                        <p className="font-mono text-[11px] text-[#1A1A1A]/70">
+                          Uploading {state.progress}% · {state.sizeLabel}
+                        </p>
                       </div>
                     ) : state.error ? (
-                      <p className="text-[12px] text-[#ff3b30]">{state.error}</p>
+                      <p className="text-[12px] text-[#CC5833]">{state.error}</p>
                     ) : state.fileName ? (
-                      <p className="truncate text-[12px] font-medium text-[#1d1d1f]">
-                        {state.fileName}
+                      <p className="flex items-center justify-between gap-2 font-mono text-[11px] text-[#2E4036]">
+                        <span className="inline-flex items-center gap-1.5 truncate">
+                          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                          <span className="truncate">{state.fileName}</span>
+                        </span>
+                        <span className="shrink-0 opacity-70">{state.sizeLabel}</span>
                       </p>
                     ) : (
-                      <span className="text-[12px] font-medium text-[#0071e3]">
-                        Choose file…
+                      <span className="flex items-center gap-2 font-mono text-[11px] text-[#1A1A1A]/65 group-hover:text-[#CC5833]">
+                        <UploadCloud className="h-4 w-4" />
+                        <span>Drop file or browse</span>
                       </span>
                     )}
                   </div>
@@ -413,9 +504,9 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
           </div>
         </div>
 
-        <div className="border-t border-[#e5e5ea] pt-6">
-          <h3 className="text-[15px] font-semibold text-[#1d1d1f]">
-            2. License Tiers (Unlocked by Uploaded Files)
+        <div className="border-t border-[#1A1A1A]/10 pt-6">
+          <h3 className="font-mono text-[11px] uppercase tracking-wider text-[#2E4036]">
+            02 · File-Gated License Tiers
           </h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {tiers.map((tier) => {
@@ -423,18 +514,25 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
               return (
                 <div
                   key={tier.tierType}
-                  className={`rounded-xl border p-4 transition-opacity ${
+                  className={`rounded-[1.5rem] border p-4 transition-all ${
                     isUnlocked
-                      ? "border-[#e5e5ea] bg-white"
-                      : "border-[#e5e5ea] bg-[#f5f5f7]/70 opacity-60"
+                      ? "border-[#2E4036]/25 bg-white shadow-sm"
+                      : "bg-locked-stripes border-[#1A1A1A]/10 bg-[#E8E5DC]/50 opacity-60"
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <p className="text-[14px] font-semibold text-[#1d1d1f]">{tier.label}</p>
-                      <p className="text-[12px] text-[#6e6e73]">{tier.requirementHint}</p>
+                    <div className="flex items-center gap-2.5">
+                      {isUnlocked ? (
+                        <Disc3 className="h-4 w-4 text-[#2E4036]" />
+                      ) : (
+                        <Lock className="h-4 w-4 text-[#1A1A1A]/45" />
+                      )}
+                      <div>
+                        <p className="text-[14px] font-semibold text-[#1A1A1A]">{tier.label}</p>
+                        <p className="text-[12px] text-[#1A1A1A]/60">{tier.requirementHint}</p>
+                      </div>
                     </div>
-                    <label className="flex items-center gap-2 text-[13px] font-medium text-[#1d1d1f]">
+                    <label className="flex items-center gap-2 font-mono text-[11px] uppercase text-[#2E4036]">
                       <input
                         type="checkbox"
                         disabled={!isUnlocked}
@@ -442,7 +540,7 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
                         onChange={(e) =>
                           updateTier(tier.tierType, { isEnabled: e.target.checked })
                         }
-                        className="h-4 w-4 accent-[#0071e3]"
+                        className="h-4 w-4 accent-[#CC5833]"
                       />
                       {isUnlocked ? "Enabled" : "Locked"}
                     </label>
@@ -490,15 +588,15 @@ export function BeatUploadForm({ onCreated }: { onCreated: (beat: Beat) => void 
         {formError && (
           <div
             role="alert"
-            className="rounded-xl border border-[#ff3b30]/25 bg-[#ff3b30]/8 px-3.5 py-2.5 text-[13px] text-[#ff3b30]"
+            className="rounded-2xl border border-[#CC5833]/35 bg-[#CC5833]/10 px-4 py-2.5 text-[13px] text-[#CC5833]"
           >
             {formError}
           </div>
         )}
 
         <div className="flex justify-end">
-          <Button type="submit" size="lg" isLoading={submitting}>
-            {status === "PUBLISHED" ? "Publish Beat" : "Save Draft"}
+          <Button type="submit" variant="clay" size="lg" isLoading={submitting}>
+            {status === "PUBLISHED" ? "Publish beat to catalog" : "Save draft"}
           </Button>
         </div>
       </form>

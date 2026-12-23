@@ -65,13 +65,17 @@ export default function RegisterPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-12 sm:px-6">
+    <div className="mx-auto flex w-full max-w-md flex-1 items-center px-4 pb-16 pt-28 sm:px-6">
       <Card className="w-full">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">
-            Create your account
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#CC5833]">
+            Account Provisioning
+          </p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#1A1A1A]">
+            Create your{" "}
+            <span className="font-serif italic font-medium text-[#2E4036]">account</span>
           </h1>
-          <p className="mt-1.5 text-[14px] text-[#6e6e73]">
+          <p className="mt-1 text-[13px] text-[#1A1A1A]/65">
             Account roles are fixed at signup to keep licensing clean.
           </p>
         </div>
@@ -140,7 +144,7 @@ export default function RegisterPage() {
           {formError && (
             <div
               role="alert"
-              className="rounded-xl border border-[#ff3b30]/25 bg-[#ff3b30]/8 px-3.5 py-2.5 text-[13px] text-[#ff3b30]"
+              className="rounded-2xl border border-[#CC5833]/35 bg-[#CC5833]/10 px-4 py-2.5 text-[13px] text-[#CC5833]"
             >
               {formError}
             </div>
@@ -151,9 +155,9 @@ export default function RegisterPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-[13px] text-[#6e6e73]">
+        <p className="mt-6 text-center text-[13px] text-[#1A1A1A]/65">
           Already have an account?{" "}
-          <Link href="/login" className="font-medium text-[#0071e3] hover:underline">
+          <Link href="/login" className="font-semibold text-[#2E4036] hover:underline">
             Sign in
           </Link>
         </p>

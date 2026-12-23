@@ -29,8 +29,8 @@ export function RequireAuth({ allowedRole, children }: RequireAuthProps) {
 
   if (isLoading || !user || (allowedRole && user.role !== allowedRole)) {
     return (
-      <div className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-24">
-        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#1d1d1f] border-t-transparent" />
+      <div className="mx-auto flex w-full max-w-6xl flex-1 items-center justify-center px-4 py-28">
+        <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#2E4036] border-t-transparent" />
       </div>
     );
   }

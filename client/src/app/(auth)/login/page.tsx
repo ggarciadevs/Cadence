@@ -44,13 +44,17 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto flex w-full max-w-md flex-1 items-center px-4 py-14 sm:px-6">
+    <div className="mx-auto flex w-full max-w-md flex-1 items-center px-4 pb-16 pt-28 sm:px-6">
       <Card className="w-full">
         <div className="mb-6">
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-[#1d1d1f]">
-            Sign in to Cadence
+          <p className="font-mono text-[10px] uppercase tracking-[0.18em] text-[#CC5833]">
+            Session Access
+          </p>
+          <h1 className="mt-1.5 text-2xl font-semibold tracking-[-0.03em] text-[#1A1A1A]">
+            Sign in to{" "}
+            <span className="font-serif italic font-medium text-[#2E4036]">Cadence</span>
           </h1>
-          <p className="mt-1.5 text-[14px] text-[#6e6e73]">
+          <p className="mt-1 text-[13px] text-[#1A1A1A]/65">
             Access your studio uploads or licensed beat library.
           </p>
         </div>
@@ -79,7 +83,7 @@ export default function LoginPage() {
           {error && (
             <div
               role="alert"
-              className="rounded-xl border border-[#ff3b30]/25 bg-[#ff3b30]/8 px-3.5 py-2.5 text-[13px] text-[#ff3b30]"
+              className="rounded-2xl border border-[#CC5833]/35 bg-[#CC5833]/10 px-4 py-2.5 text-[13px] text-[#CC5833]"
             >
               {error}
             </div>
@@ -90,9 +94,9 @@ export default function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-6 text-center text-[13px] text-[#6e6e73]">
+        <p className="mt-6 text-center text-[13px] text-[#1A1A1A]/65">
           New to Cadence?{" "}
-          <Link href="/register" className="font-medium text-[#0071e3] hover:underline">
+          <Link href="/register" className="font-semibold text-[#2E4036] hover:underline">
             Create an account
           </Link>
         </p>

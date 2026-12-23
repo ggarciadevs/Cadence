@@ -1,25 +1,60 @@
 @import "tailwindcss";
 
 :root {
-  --background: #fbfbfd;
-  --surface: #ffffff;
-  --surface-muted: #f5f5f7;
-  --border: #e5e5ea;
-  --foreground: #1d1d1f;
-  --muted: #6e6e73;
-  --accent: #0071e3;
+  --moss: #2e4036;
+  --clay: #cc5833;
+  --cream: #f2f0e9;
+  --charcoal: #1a1a1a;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans), -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-moss: var(--moss);
+  --color-clay: var(--clay);
+  --color-cream: var(--cream);
+  --color-charcoal: var(--charcoal);
+  --font-sans: var(--font-jakarta), var(--font-outfit), -apple-system, sans-serif;
+  --font-display: var(--font-outfit), var(--font-jakarta), sans-serif;
+  --font-serif: var(--font-cormorant), Georgia, serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--cream);
+  color: var(--charcoal);
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
+}
+
+/* Global SVG turbulence noise overlay at 0.05 opacity to eliminate flat digital fills */
+.noise-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+  opacity: 0.05;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 240 240' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='cadenceNoise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23cadenceNoise)'/%3E%3C/svg%3E");
+}
+
+.bg-locked-stripes {
+  background-image: repeating-linear-gradient(
+    -45deg,
+    rgba(26, 26, 26, 0.035) 0px,
+    rgba(26, 26, 26, 0.035) 6px,
+    transparent 6px,
+    transparent 12px
+  );
+}
+
+@keyframes ekgPulse {
+  0% {
+    stroke-dashoffset: 320;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+.animate-ekg {
+  stroke-dasharray: 320;
+  animation: ekgPulse 3.2s linear infinite;
 }

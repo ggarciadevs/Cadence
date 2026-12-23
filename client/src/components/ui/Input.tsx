@@ -22,7 +22,7 @@ export function Input({
     <div className="flex flex-col gap-1.5">
       <label
         htmlFor={inputId}
-        className="text-[13px] font-medium text-[#1d1d1f] tracking-[-0.01em]"
+        className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#2E4036]"
       >
         {label}
       </label>
@@ -30,17 +30,17 @@ export function Input({
         id={inputId}
         aria-invalid={Boolean(error)}
         aria-describedby={error || hint ? feedbackId : undefined}
-        className={`h-11 w-full rounded-xl border bg-white px-3.5 text-[15px] text-[#1d1d1f] placeholder:text-[#86868b] transition-colors focus:outline-none focus:ring-2 ${
+        className={`h-11 w-full rounded-2xl border bg-[#F2F0E9]/60 px-4 text-[14px] text-[#1A1A1A] placeholder:text-[#1A1A1A]/35 transition-colors focus:bg-white focus:outline-none focus:ring-2 ${
           error
-            ? "border-[#ff3b30] focus:border-[#ff3b30] focus:ring-[#ff3b30]/20"
-            : "border-[#e5e5ea] focus:border-[#0071e3] focus:ring-[#0071e3]/20"
+            ? "border-[#CC5833] focus:border-[#CC5833] focus:ring-[#CC5833]/20"
+            : "border-[#1A1A1A]/12 focus:border-[#2E4036] focus:ring-[#2E4036]/15"
         } ${className}`}
         {...props}
       />
       {(error || hint) && (
         <p
           id={feedbackId}
-          className={`text-[12px] leading-snug ${error ? "text-[#ff3b30]" : "text-[#6e6e73]"}`}
+          className={`text-[12px] leading-snug ${error ? "text-[#CC5833]" : "text-[#1A1A1A]/60"}`}
         >
           {error ?? hint}
         </p>

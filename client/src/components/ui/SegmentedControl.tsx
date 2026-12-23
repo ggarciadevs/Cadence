@@ -22,14 +22,14 @@ export function SegmentedControl<T extends string>({
   return (
     <div className="flex flex-col gap-1.5">
       {label && (
-        <span className="text-[13px] font-medium text-[#1d1d1f] tracking-[-0.01em]">
+        <span className="font-mono text-[11px] font-medium uppercase tracking-wider text-[#2E4036]">
           {label}
         </span>
       )}
       <div
         role="radiogroup"
         aria-label={label}
-        className="grid grid-cols-2 gap-1 rounded-xl bg-[#f5f5f7] p-1 border border-[#e5e5ea]"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-[#1A1A1A]/10 bg-[#E8E5DC] p-1.5"
       >
         {options.map((option) => {
           const selected = option.value === value;
@@ -40,17 +40,29 @@ export function SegmentedControl<T extends string>({
               role="radio"
               aria-checked={selected}
               onClick={() => onChange(option.value)}
-              className={`rounded-lg px-3 py-2 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071e3]/40 ${
+              className={`rounded-xl px-3.5 py-2.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#CC5833]/40 ${
                 selected
-                  ? "bg-white text-[#1d1d1f] shadow-[0_1px_2px_rgba(0,0,0,0.06)] border border-[#e5e5ea]/80"
-                  : "text-[#6e6e73] hover:text-[#1d1d1f] border border-transparent"
+                  ? "bg-[#2E4036] text-[#F2F0E9] shadow-sm"
+                  : "text-[#1A1A1A]/65 hover:text-[#1A1A1A]"
               }`}
             >
-              <div className="text-[13px] font-semibold tracking-[-0.01em]">
-                {option.label}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold tracking-[-0.01em]">
+                  {option.label}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`h-1.5 w-1.5 rounded-full transition-colors ${
+                    selected ? "bg-[#CC5833]" : "bg-transparent"
+                  }`}
+                />
               </div>
               {option.description && (
-                <div className="text-[11px] text-[#6e6e73] leading-tight mt-0.5">
+                <div
+                  className={`mt-0.5 text-[11px] leading-tight ${
+                    selected ? "text-[#F2F0E9]/75" : "text-[#1A1A1A]/55"
+                  }`}
+                >
                   {option.description}
                 </div>
               )}
