@@ -1,125 +1,125 @@
-generator client {
-  provider = "prisma-client-js"
-}
-
-datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
-}
-
-enum UserRole {
-  PRODUCER
-  ARTIST
-}
-
-enum BeatStatus {
-  DRAFT
-  PUBLISHED
-  SOLD_EXCLUSIVE
-}
-
-enum LicenseTierType {
-  MP3_LEASE
-  WAV_LEASE
-  STEMS_LEASE
-  EXCLUSIVE
-}
-
-enum OrderStatus {
-  PENDING
-  COMPLETED
-  FAILED
-}
-
-model User {
-  id           String   @id @default(uuid())
-  email        String   @unique
-  passwordHash String   @map("password_hash")
-  role         UserRole
-  displayName  String   @map("display_name")
-  legalName    String   @map("legal_name")
-  createdAt    DateTime @default(now()) @map("created_at")
-  updatedAt    DateTime @updatedAt @map("updated_at")
-
-  beats  Beat[]  @relation("ProducerBeats")
-  orders Order[] @relation("BuyerOrders")
-
-  @@map("users")
-}
-
-model Beat {
-  id             String     @id @default(uuid())
-  producerId     String     @map("producer_id")
-  title          String
-  bpm            Int
-  musicalKey     String     @map("musical_key")
-  genre          String
-  status         BeatStatus @default(DRAFT)
-  coverArtKey    String     @map("cover_art_key")
-  previewMp3Key  String     @map("preview_mp3_key")
-  untaggedMp3Key String?    @map("untagged_mp3_key")
-  untaggedWavKey String?    @map("untagged_wav_key")
-  stemsZipKey    String?    @map("stems_zip_key")
-  createdAt      DateTime   @default(now()) @map("created_at")
-  updatedAt      DateTime   @updatedAt @map("updated_at")
-
-  producer     User          @relation("ProducerBeats", fields: [producerId], references: [id], onDelete: Cascade)
-  licenseTiers LicenseTier[]
-  orders       Order[]
-
-  @@index([producerId])
-  @@index([status, genre, bpm])
-  @@map("beats")
-}
-
-model LicenseTier {
-  id          String          @id @default(uuid())
-  beatId      String          @map("beat_id")
-  tierType    LicenseTierType @map("tier_type")
-  priceCents  Int             @map("price_cents")
-  streamLimit Int?            @map("stream_limit")
-  termYears   Int?            @map("term_years")
-  isEnabled   Boolean         @default(true) @map("is_enabled")
-  createdAt   DateTime        @default(now()) @map("created_at")
-  updatedAt   DateTime        @updatedAt @map("updated_at")
-
-  beat   Beat    @relation(fields: [beatId], references: [id], onDelete: Cascade)
-  orders Order[]
-
-  @@unique([beatId, tierType])
-  @@map("license_tiers")
-}
-
-model Order {
-  id               String      @id @default(uuid())
-  buyerId          String      @map("buyer_id")
-  beatId           String      @map("beat_id")
-  licenseTierId    String      @map("license_tier_id")
-  stripeSessionId  String      @unique @map("stripe_session_id")
-  amountPaidCents  Int         @map("amount_paid_cents")
-  status           OrderStatus @default(PENDING)
-  licenseExpiresAt DateTime?   @map("license_expires_at")
-  createdAt        DateTime    @default(now()) @map("created_at")
-  updatedAt        DateTime    @updatedAt @map("updated_at")
-
-  buyer       User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Restrict)
-  beat        Beat        @relation(fields: [beatId], references: [id], onDelete: Restrict)
-  licenseTier LicenseTier @relation(fields: [licenseTierId], references: [id], onDelete: Restrict)
-  contract    Contract?
-
-  @@index([buyerId])
-  @@index([beatId, status])
-  @@map("orders")
-}
-
-model Contract {
-  id                   String   @id @default(uuid())
-  orderId              String   @unique @map("order_id")
-  pdfS3Key             String   @map("pdf_s3_key")
-  hasPriorActiveLeases Boolean  @default(false) @map("has_prior_active_leases")
-  createdAt            DateTime @default(now()) @map("created_at")
-
-  order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)
-
-  @@map("contracts")
-}
+generator client {                                                                                                                       
+      provider = "prisma-client-js"                                                                                                          
+    }                                                                                                                                        
+                                                                                                                                             
+    datasource db {                                                                                                                          
+      provider = "postgresql"                                                                                                                
+      url      = env("DATABASE_URL")                                                                                                         
+    }                                                                                                                                        
+                                                                                                                                             
+    enum UserRole {                                                                                                                          
+      PRODUCER                                                                                                                               
+      ARTIST                                                                                                                                 
+    }                                                                                                                                        
+                                                                                                                                             
+    enum BeatStatus {                                                                                                                        
+      DRAFT                                                                                                                                  
+      PUBLISHED                                                                                                                              
+      SOLD_EXCLUSIVE                                                                                                                         
+    }                                                                                                                                        
+                                                                                                                                             
+    enum LicenseTierType {                                                                                                                   
+      MP3_LEASE                                                                                                                              
+      WAV_LEASE                                                                                                                              
+      STEMS_LEASE                                                                                                                            
+      EXCLUSIVE                                                                                                                              
+    }                                                                                                                                        
+                                                                                                                                             
+    enum OrderStatus {                                                                                                                       
+      PENDING                                                                                                                                
+      COMPLETED                                                                                                                              
+      FAILED                                                                                                                                 
+    }                                                                                                                                        
+                                                                                                                                             
+    model User {                                                                                                                             
+      id           String   @id @default(uuid())                                                                                             
+      email        String   @unique                                                                                                          
+      passwordHash String   @map("password_hash")                                                                                            
+      role         UserRole                                                                                                                  
+      displayName  String   @map("display_name")                                                                                             
+      legalName    String   @map("legal_name")                                                                                               
+      createdAt    DateTime @default(now()) @map("created_at")                                                                               
+      updatedAt    DateTime @updatedAt @map("updated_at")                                                                                    
+                                                                                                                                             
+      beats  Beat[]  @relation("ProducerBeats")                                                                                              
+      orders Order[] @relation("BuyerOrders")                                                                                                
+                                                                                                                                             
+      @@map("users")                                                                                                                         
+    }                                                                                                                                        
+                                                                                                                                             
+    model Beat {                                                                                                                             
+      id             String     @id @default(uuid())                                                                                         
+      producerId     String     @map("producer_id")                                                                                          
+      title          String                                                                                                                  
+      bpm            Int                                                                                                                     
+      musicalKey     String     @map("musical_key")                                                                                          
+      genre          String                                                                                                                  
+      status         BeatStatus @default(DRAFT)                                                                                              
+      coverArtKey    String     @map("cover_art_key")                                                                                        
+      previewMp3Key  String     @map("preview_mp3_key")                                                                                      
+      untaggedMp3Key String?    @map("untagged_mp3_key")                                                                                     
+      untaggedWavKey String?    @map("untagged_wav_key")                                                                                     
+      stemsZipKey    String?    @map("stems_zip_key")                                                                                        
+      createdAt      DateTime   @default(now()) @map("created_at")                                                                           
+      updatedAt      DateTime   @updatedAt @map("updated_at")                                                                                
+                                                                                                                                             
+      producer     User          @relation("ProducerBeats", fields: [producerId], references: [id], onDelete: Cascade)                       
+      licenseTiers LicenseTier[]                                                                                                             
+      orders       Order[]                                                                                                                   
+                                                                                                                                             
+      @@index([producerId])                                                                                                                  
+      @@index([status, genre, bpm])                                                                                                          
+      @@map("beats")                                                                                                                         
+    }                                                                                                                                        
+                                                                                                                                             
+    model LicenseTier {                                                                                                                      
+      id          String          @id @default(uuid())                                                                                       
+      beatId      String          @map("beat_id")                                                                                            
+      tierType    LicenseTierType @map("tier_type")                                                                                          
+      priceCents  Int             @map("price_cents")                                                                                        
+      streamLimit Int?            @map("stream_limit")                                                                                       
+      termYears   Int?            @map("term_years")                                                                                         
+      isEnabled   Boolean         @default(true) @map("is_enabled")                                                                          
+      createdAt   DateTime        @default(now()) @map("created_at")                                                                         
+      updatedAt   DateTime        @updatedAt @map("updated_at")                                                                              
+                                                                                                                                             
+      beat   Beat    @relation(fields: [beatId], references: [id], onDelete: Cascade)                                                        
+      orders Order[]                                                                                                                         
+                                                                                                                                             
+      @@unique([beatId, tierType])                                                                                                           
+      @@map("license_tiers")                                                                                                                 
+    }                                                                                                                                        
+                                                                                                                                             
+    model Order {                                                                                                                            
+      id               String      @id @default(uuid())                                                                                      
+      buyerId          String      @map("buyer_id")                                                                                          
+      beatId           String      @map("beat_id")                                                                                           
+      licenseTierId    String      @map("license_tier_id")                                                                                   
+      stripeSessionId  String      @unique @map("stripe_session_id")                                                                         
+      amountPaidCents  Int         @map("amount_paid_cents")                                                                                 
+      status           OrderStatus @default(PENDING)                                                                                         
+      licenseExpiresAt DateTime?   @map("license_expires_at")                                                                                
+      createdAt        DateTime    @default(now()) @map("created_at")                                                                        
+      updatedAt        DateTime    @updatedAt @map("updated_at")                                                                             
+                                                                                                                                             
+      buyer       User        @relation("BuyerOrders", fields: [buyerId], references: [id], onDelete: Restrict)                              
+      beat        Beat        @relation(fields: [beatId], references: [id], onDelete: Restrict)                                              
+      licenseTier LicenseTier @relation(fields: [licenseTierId], references: [id], onDelete: Restrict)                                       
+      contract    Contract?                                                                                                                  
+                                                                                                                                             
+      @@index([buyerId])                                                                                                                     
+      @@index([beatId, status])                                                                                                              
+      @@map("orders")                                                                                                                        
+    }                                                                                                                                        
+                                                                                                                                             
+    model Contract {                                                                                                                         
+      id                   String   @id @default(uuid())                                                                                     
+      orderId              String   @unique @map("order_id")                                                                                 
+      pdfS3Key             String   @map("pdf_s3_key")                                                                                       
+      hasPriorActiveLeases Boolean  @default(false) @map("has_prior_active_leases")                                                          
+      createdAt            DateTime @default(now()) @map("created_at")                                                                       
+                                                                                                                                             
+      order Order @relation(fields: [orderId], references: [id], onDelete: Cascade)                                                          
+                                                                                                                                             
+      @@map("contracts")                                                                                                                     
+    }  

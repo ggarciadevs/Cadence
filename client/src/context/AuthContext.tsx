@@ -35,8 +35,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 4000);
 
-    apiFetch<{ user: AuthUser }>("/api/auth/me")
+    apiFetch<{ user: AuthUser }>("/api/auth/me", { signal: controller.signal })
       .then((res) => {
         if (active) setUser(res.user);
       })
@@ -48,11 +50,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(null);
       })
       .finally(() => {
+        window.clearTimeout(timeoutId);
         if (active) setIsLoading(false);
       });
 
     return () => {
       active = false;
+      window.clearTimeout(timeoutId);
+      controller.abort();
     };
   }, []);
 

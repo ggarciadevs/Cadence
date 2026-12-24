@@ -9,14 +9,32 @@ import { authRouter } from "./routes/auth.routes";
 import { beatsRouter } from "./routes/beats.routes";
 import { uploadsRouter } from "./routes/uploads.routes";
 
+const PRIVATE_LAN_DEV_ORIGIN =
+  /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
+
 export function createApp() {
   const app = express();
+  const allowedOrigins = new Set(
+    env.CLIENT_ORIGIN.split(",")
+      .map((o) => o.trim())
+      .filter(Boolean),
+  );
 
   app.set("trust proxy", 1);
   app.use(helmet());
   app.use(
     cors({
-      origin: env.CLIENT_ORIGIN,
+      origin(origin, callback) {
+        if (!origin || allowedOrigins.has(origin)) {
+          callback(null, true);
+          return;
+        }
+        if (env.NODE_ENV === "development" && PRIVATE_LAN_DEV_ORIGIN.test(origin)) {
+          callback(null, true);
+          return;
+        }
+        callback(new AppError(403, "CORS_BLOCKED", `Origin ${origin} not allowed`));
+      },
       credentials: true,
     }),
   );

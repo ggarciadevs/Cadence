@@ -1,5 +1,29 @@
-const API_BASE_URL =
+const CONFIGURED_API_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") || "http://localhost:4000";
+
+function getApiBaseUrl(): string {
+  if (typeof window === "undefined") {
+    return CONFIGURED_API_URL;
+  }
+
+  try {
+    const parsed = new URL(CONFIGURED_API_URL);
+    const currentHost = window.location.hostname;
+    if (
+      (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") &&
+      currentHost &&
+      currentHost !== "localhost" &&
+      currentHost !== "127.0.0.1"
+    ) {
+      parsed.hostname = currentHost;
+      return parsed.toString().replace(/\/$/, "");
+    }
+  } catch {
+    return CONFIGURED_API_URL;
+  }
+
+  return CONFIGURED_API_URL;
+}
 
 export class ApiError extends Error {
   public readonly status: number;
@@ -34,7 +58,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}): Promise
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const response = await fetch(`${getApiBaseUrl()}${path}`, {
     ...init,
     headers,
     // Required so the browser stores and forwards the HTTP-only JWT cookie cross-origin.
