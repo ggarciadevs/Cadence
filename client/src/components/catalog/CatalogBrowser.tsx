@@ -1,15 +1,25 @@
 "use client";
 
-import { Lock, Pause, Play, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
+import {
+  Lock,
+  Pause,
+  Play,
+  RotateCcw,
+  Search,
+  SlidersHorizontal,
+  Sparkles,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CheckoutBanner } from "@/components/orders/CheckoutBanner";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { useAudioPlayer } from "@/context/AudioPlayerContext";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 import type { Beat, LicenseTier, LicenseTierType } from "@/types/beat";
 
 const GENRE_OPTIONS = ["All", "Trap", "Hip-Hop", "R&B", "Pop", "Drill", "Afrobeats", "Lo-Fi"];
@@ -50,13 +60,28 @@ function formatTierTerms(tier: LicenseTier): string {
   return `${streams} · ${years}`;
 }
 
+interface LicenseExplanation {
+  summary: string;
+  allowedUses: string[];
+  restrictions: string[];
+  priorLeaseNote: string | null;
+}
+
+interface ExplanationEntry {
+  explanation: LicenseExplanation;
+  disclaimer: string;
+}
+
 export function CatalogBrowser() {
   const { user } = useAuth();
+  const router = useRouter();
   const { currentBeat, isPlaying, playBeat } = useAudioPlayer();
 
   const [beats, setBeats] = useState<Beat[]>([]);
   const [loading, setLoading] = useState(true);
   const [fetchError, setFetchError] = useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkingOutBeatId, setCheckingOutBeatId] = useState<string | null>(null);
 
   const [search, setSearch] = useState("");
   const [genre, setGenre] = useState("All");
@@ -64,8 +89,11 @@ export function CatalogBrowser() {
   const [minBpm, setMinBpm] = useState("");
   const [maxBpm, setMaxBpm] = useState("");
 
-  // Track which license tier is selected per beat card
   const [selectedTierByBeat, setSelectedTierByBeat] = useState<Record<string, string>>({});
+  const [explanations, setExplanations] = useState<Record<string, ExplanationEntry>>({});
+  const [openExplanationKey, setOpenExplanationKey] = useState<string | null>(null);
+  const [loadingExplainKey, setLoadingExplainKey] = useState<string | null>(null);
+  const [explainError, setExplainError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -101,6 +129,71 @@ export function CatalogBrowser() {
     };
   }, [genre, maxBpm, minBpm, musicalKey, search]);
 
+  async function handleCheckout(beat: Beat, tier: LicenseTier | undefined) {
+    setCheckoutError(null);
+
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+
+    if (user.role !== "ARTIST") {
+      setCheckoutError("Only Artist accounts can purchase licenses. Sign in as an Artist.");
+      return;
+    }
+
+    if (!tier) return;
+
+    setCheckingOutBeatId(beat.id);
+    try {
+      const res = await apiFetch<{ checkoutUrl: string }>("/api/orders/checkout", {
+        method: "POST",
+        body: JSON.stringify({
+          beatId: beat.id,
+          licenseTierId: tier.id,
+        }),
+      });
+      window.location.assign(res.checkoutUrl);
+    } catch (err) {
+      setCheckoutError(
+        err instanceof ApiError ? err.message : "Could not start Stripe Checkout.",
+      );
+      setCheckingOutBeatId(null);
+    }
+  }
+
+  async function handleExplainTier(beat: Beat, tier: LicenseTier | undefined) {
+    if (!tier) return;
+    const cacheKey = `${beat.id}:${tier.id}`;
+
+    if (openExplanationKey === cacheKey) {
+      setOpenExplanationKey(null);
+      return;
+    }
+
+    setExplainError(null);
+    if (explanations[cacheKey]) {
+      setOpenExplanationKey(cacheKey);
+      return;
+    }
+
+    setLoadingExplainKey(cacheKey);
+    try {
+      const res = await apiFetch<ExplanationEntry>("/api/ai/explain-license", {
+        method: "POST",
+        body: JSON.stringify({ beatId: beat.id, licenseTierId: tier.id }),
+      });
+      setExplanations((prev) => ({ ...prev, [cacheKey]: res }));
+      setOpenExplanationKey(cacheKey);
+    } catch (err) {
+      setExplainError(
+        err instanceof ApiError ? err.message : "Could not explain license terms.",
+      );
+    } finally {
+      setLoadingExplainKey(null);
+    }
+  }
+
   function resetFilters() {
     setSearch("");
     setGenre("All");
@@ -114,6 +207,26 @@ export function CatalogBrowser() {
 
   return (
     <div className="space-y-8">
+      <CheckoutBanner expected="canceled" />
+
+      {checkoutError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#CC5833]/35 bg-[#CC5833]/10 px-4 py-3 text-[13px] text-[#CC5833]"
+        >
+          {checkoutError}
+        </div>
+      )}
+
+      {explainError && (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#CC5833]/35 bg-[#CC5833]/10 px-4 py-3 text-[13px] text-[#CC5833]"
+        >
+          {explainError}
+        </div>
+      )}
+
       {/* Filter Console */}
       <Card className="p-5 sm:p-6">
         <div className="grid gap-4 lg:grid-cols-12 lg:items-center">
@@ -348,9 +461,76 @@ export function CatalogBrowser() {
                         </div>
 
                         {selectedTier && (
-                          <p className="mt-3 font-mono text-[11px] text-[#1A1A1A]/60">
-                            {formatTierTerms(selectedTier)}
-                          </p>
+                          <div className="mt-3 space-y-2.5">
+                            <div className="flex items-center justify-between gap-2">
+                              <p className="font-mono text-[11px] text-[#1A1A1A]/60">
+                                {formatTierTerms(selectedTier)}
+                              </p>
+                              <button
+                                type="button"
+                                disabled={loadingExplainKey === `${beat.id}:${selectedTier.id}`}
+                                onClick={() => void handleExplainTier(beat, selectedTier)}
+                                className="inline-flex shrink-0 items-center gap-1 font-mono text-[10px] uppercase tracking-wider text-[#2E4036] hover:text-[#CC5833] disabled:opacity-50 cursor-pointer"
+                              >
+                                <Sparkles className="h-3 w-3 text-[#CC5833]" />
+                                {loadingExplainKey === `${beat.id}:${selectedTier.id}`
+                                  ? "Explaining…"
+                                  : openExplanationKey === `${beat.id}:${selectedTier.id}`
+                                    ? "Hide AI"
+                                    : "Explain rights"}
+                              </button>
+                            </div>
+
+                            {openExplanationKey === `${beat.id}:${selectedTier.id}` &&
+                              explanations[`${beat.id}:${selectedTier.id}`] && (
+                                <div className="rounded-2xl border border-[#2E4036]/15 bg-[#F2F0E9]/85 p-3.5 text-[12px] text-[#1A1A1A]">
+                                  <p className="leading-relaxed">
+                                    {
+                                      explanations[`${beat.id}:${selectedTier.id}`].explanation
+                                        .summary
+                                    }
+                                  </p>
+                                  <div className="mt-2.5 grid gap-2 border-t border-[#1A1A1A]/10 pt-2.5">
+                                    <div>
+                                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#2E4036]">
+                                        Permitted
+                                      </p>
+                                      <ul className="mt-1 list-disc pl-4 text-[11px] text-[#1A1A1A]/80">
+                                        {explanations[
+                                          `${beat.id}:${selectedTier.id}`
+                                        ].explanation.allowedUses.map((u) => (
+                                          <li key={u}>{u}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                    <div>
+                                      <p className="font-mono text-[10px] uppercase tracking-wider text-[#CC5833]">
+                                        Limits
+                                      </p>
+                                      <ul className="mt-1 list-disc pl-4 text-[11px] text-[#1A1A1A]/80">
+                                        {explanations[
+                                          `${beat.id}:${selectedTier.id}`
+                                        ].explanation.restrictions.map((r) => (
+                                          <li key={r}>{r}</li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                    {explanations[`${beat.id}:${selectedTier.id}`].explanation
+                                      .priorLeaseNote && (
+                                      <p className="font-mono text-[10px] text-[#CC5833]">
+                                        {
+                                          explanations[`${beat.id}:${selectedTier.id}`]
+                                            .explanation.priorLeaseNote
+                                        }
+                                      </p>
+                                    )}
+                                  </div>
+                                  <p className="mt-2 font-mono text-[9px] text-[#1A1A1A]/50">
+                                    {explanations[`${beat.id}:${selectedTier.id}`].disclaimer}
+                                  </p>
+                                </div>
+                              )}
+                          </div>
                         )}
                       </>
                     )}
@@ -366,13 +546,14 @@ export function CatalogBrowser() {
                     <Button
                       variant="clay"
                       size="md"
-                      disabled
-                      title="Stripe Checkout launches in Week 3"
+                      isLoading={checkingOutBeatId === beat.id}
+                      disabled={!selectedTier}
+                      onClick={() => void handleCheckout(beat, selectedTier)}
                       className="w-full"
                     >
-                      License{" "}
-                      {selectedTier ? formatDollars(selectedTier.priceCents) : ""} ·
-                      Checkout (Week 3)
+                      {user
+                        ? `License ${selectedTier ? formatDollars(selectedTier.priceCents) : ""}`
+                        : `Sign in to license ${selectedTier ? formatDollars(selectedTier.priceCents) : ""}`}
                     </Button>
                   )}
                 </div>

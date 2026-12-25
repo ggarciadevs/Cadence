@@ -157,3 +157,19 @@ export async function createPresignedReadUrl(
 
   return getSignedUrl(client, command, { expiresIn: expiresInSeconds });
 }
+
+export async function uploadBufferToS3(params: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<void> {
+  const { client, bucket } = getS3ClientAndBucket();
+  await client.send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: params.key,
+      Body: params.body,
+      ContentType: params.contentType,
+    }),
+  );
+}

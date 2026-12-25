@@ -5,9 +5,12 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { prisma } from "./lib/prisma";
 import { AppError, errorHandler } from "./middleware/errorHandler";
+import { aiRouter } from "./routes/ai.routes";
 import { authRouter } from "./routes/auth.routes";
 import { beatsRouter } from "./routes/beats.routes";
+import { ordersRouter } from "./routes/orders.routes";
 import { uploadsRouter } from "./routes/uploads.routes";
+import { webhooksRouter } from "./routes/webhooks.routes";
 
 const PRIVATE_LAN_DEV_ORIGIN =
   /^http:\/\/(localhost|127\.0\.0\.1|192\.168\.\d{1,3}\.\d{1,3}|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|172\.(1[6-9]|2\d|3[0-1])\.\d{1,3}\.\d{1,3})(:\d+)?$/;
@@ -38,6 +41,9 @@ export function createApp() {
       credentials: true,
     }),
   );
+  // Stripe webhook signature verification requires the raw unparsed request body.
+  app.use("/api/webhooks", express.raw({ type: "application/json" }), webhooksRouter);
+
   app.use(express.json({ limit: "1mb" }));
   app.use(cookieParser());
 
@@ -46,8 +52,10 @@ export function createApp() {
     res.status(200).json({ status: "ok", database: "connected" });
   });
 
+  app.use("/api/ai", aiRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/beats", beatsRouter);
+  app.use("/api/orders", ordersRouter);
   app.use("/api/uploads", uploadsRouter);
 
   app.use((_req, _res, next) => {
