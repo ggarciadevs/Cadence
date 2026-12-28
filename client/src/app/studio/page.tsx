@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { RequireAuth } from "@/components/auth/RequireAuth";
 import { BeatUploadForm } from "@/components/studio/BeatUploadForm";
+import { ProducerPayoutsCard } from "@/components/studio/ProducerPayoutsCard";
 import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -102,6 +103,8 @@ function StudioContent() {
           </p>
         </Card>
       </div>
+
+      <ProducerPayoutsCard />
 
       <BeatUploadForm onCreated={(beat) => setBeats((prev) => [beat, ...prev])} />
 

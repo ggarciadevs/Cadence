@@ -20,6 +20,7 @@ export interface SafeUser {
   role: UserRole;
   displayName: string;
   legalName: string;
+  stripeOnboarded: boolean;
   createdAt: Date;
 }
 
@@ -70,6 +71,7 @@ export function sanitizeUser(user: User): SafeUser {
     role: user.role,
     displayName: user.displayName,
     legalName: user.legalName,
+    stripeOnboarded: user.stripeOnboarded,
     createdAt: user.createdAt,
   };
 }

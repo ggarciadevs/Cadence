@@ -542,6 +542,10 @@ export function CatalogBrowser() {
                     <Button variant="secondary" size="md" disabled className="w-full">
                       <Lock className="h-3.5 w-3.5" /> Exclusive Rights Sold
                     </Button>
+                  ) : beat.producer.stripeOnboarded === false ? (
+                    <Button variant="secondary" size="md" disabled className="w-full">
+                      <Lock className="h-3.5 w-3.5" /> Producer Payouts Pending
+                    </Button>
                   ) : (
                     <Button
                       variant="clay"

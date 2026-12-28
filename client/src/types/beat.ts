@@ -39,6 +39,7 @@ export interface Beat {
   producer: {
     id: string;
     displayName: string;
+    stripeOnboarded?: boolean;
   };
   licenseTiers: LicenseTier[];
   createdAt: string;

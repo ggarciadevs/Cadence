@@ -34,6 +34,7 @@ export async function requireAuth(req: Request, _res: Response, next: NextFuncti
         role: true,
         displayName: true,
         legalName: true,
+        stripeOnboarded: true,
         createdAt: true,
       },
     });

@@ -8,6 +8,7 @@ import { AppError, errorHandler } from "./middleware/errorHandler";
 import { aiRouter } from "./routes/ai.routes";
 import { authRouter } from "./routes/auth.routes";
 import { beatsRouter } from "./routes/beats.routes";
+import { connectRouter } from "./routes/connect.routes";
 import { ordersRouter } from "./routes/orders.routes";
 import { uploadsRouter } from "./routes/uploads.routes";
 import { webhooksRouter } from "./routes/webhooks.routes";
@@ -55,6 +56,7 @@ export function createApp() {
   app.use("/api/ai", aiRouter);
   app.use("/api/auth", authRouter);
   app.use("/api/beats", beatsRouter);
+  app.use("/api/connect", connectRouter);
   app.use("/api/orders", ordersRouter);
   app.use("/api/uploads", uploadsRouter);
 

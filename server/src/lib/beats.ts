@@ -20,7 +20,7 @@ export interface TierInput {
 }
 
 type BeatWithRelations = Beat & {
-  producer: Pick<User, "id" | "displayName">;
+  producer: Pick<User, "id" | "displayName" | "stripeOnboarded">;
   licenseTiers: LicenseTier[];
 };
 

@@ -6,6 +6,7 @@ export interface AuthUser {
   role: UserRole;
   displayName: string;
   legalName: string;
+  stripeOnboarded: boolean;
   createdAt: string;
 }
 

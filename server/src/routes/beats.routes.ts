@@ -92,7 +92,7 @@ beatsRouter.post(
             },
           },
           include: {
-            producer: { select: { id: true, displayName: true } },
+            producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
             licenseTiers: true,
           },
         });
@@ -137,7 +137,7 @@ beatsRouter.get("/", async (req, res, next) => {
       where,
       orderBy: { createdAt: "desc" },
       include: {
-        producer: { select: { id: true, displayName: true } },
+        producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
         licenseTiers: { where: { isEnabled: true } },
       },
     });
@@ -160,7 +160,7 @@ beatsRouter.get(
         where: { producerId: req.user!.id },
         orderBy: { createdAt: "desc" },
         include: {
-          producer: { select: { id: true, displayName: true } },
+          producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
           licenseTiers: true,
         },
       });
@@ -180,7 +180,7 @@ beatsRouter.get("/:id", async (req, res, next) => {
     const beat = await prisma.beat.findUnique({
       where: { id },
       include: {
-        producer: { select: { id: true, displayName: true } },
+        producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
         licenseTiers: true,
       },
     });
@@ -223,7 +223,7 @@ beatsRouter.patch(
       const beat = await prisma.beat.findUnique({
         where: { id },
         include: {
-          producer: { select: { id: true, displayName: true } },
+          producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
           licenseTiers: true,
         },
       });
@@ -256,7 +256,7 @@ beatsRouter.patch(
         where: { id },
         data: { status },
         include: {
-          producer: { select: { id: true, displayName: true } },
+          producer: { select: { id: true, displayName: true, stripeOnboarded: true } },
           licenseTiers: true,
         },
       });

@@ -1,10 +1,9 @@
 import { Router } from "express";
 import type { LicenseTierType } from "@prisma/client";
 import { z } from "zod";
-import { env } from "../config/env";
 import { prisma } from "../lib/prisma";
 import { createPresignedReadUrl } from "../lib/s3";
-import { getStripeClient } from "../lib/stripe";
+import { calculateFeeBreakdown, getStripeClient, resolveClientBaseUrl } from "../lib/stripe";
 import { requireAuth, requireRole } from "../middleware/auth";
 import { AppError } from "../middleware/errorHandler";
 
@@ -22,17 +21,6 @@ const TIER_DISPLAY_NAMES: Record<LicenseTierType, string> = {
   EXCLUSIVE: "Exclusive Rights",
 };
 
-function resolveClientBaseUrl(originHeader: string | undefined): string {
-  const defaultOrigin = env.CLIENT_ORIGIN.split(",")[0]?.trim() || "http://localhost:3000";
-  if (!originHeader) return defaultOrigin;
-  try {
-    const url = new URL(originHeader);
-    return url.origin;
-  } catch {
-    return defaultOrigin;
-  }
-}
-
 ordersRouter.post(
   "/checkout",
   requireAuth,
@@ -45,7 +33,14 @@ ordersRouter.post(
       const beat = await prisma.beat.findUnique({
         where: { id: beatId },
         include: {
-          producer: { select: { id: true, displayName: true } },
+          producer: {
+            select: {
+              id: true,
+              displayName: true,
+              stripeAccountId: true,
+              stripeOnboarded: true,
+            },
+          },
           licenseTiers: true,
         },
       });
@@ -66,6 +61,14 @@ ordersRouter.post(
         throw new AppError(400, "SELF_PURCHASE", "Producers cannot purchase their own beats");
       }
 
+      if (!beat.producer.stripeAccountId || !beat.producer.stripeOnboarded) {
+        throw new AppError(
+          409,
+          "PRODUCER_PAYOUTS_NOT_CONFIGURED",
+          "This producer has not completed Stripe payout setup yet.",
+        );
+      }
+
       const tier = beat.licenseTiers.find((t) => t.id === licenseTierId);
       if (!tier || !tier.isEnabled) {
         throw new AppError(400, "INVALID_TIER", "Selected license tier is unavailable");
@@ -73,6 +76,7 @@ ordersRouter.post(
 
       const stripe = getStripeClient();
       const clientOrigin = resolveClientBaseUrl(req.headers.origin);
+      const { platformFeeCents } = calculateFeeBreakdown(tier.priceCents);
 
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
@@ -90,6 +94,12 @@ ordersRouter.post(
             },
           },
         ],
+        payment_intent_data: {
+          application_fee_amount: platformFeeCents,
+          transfer_data: {
+            destination: beat.producer.stripeAccountId,
+          },
+        },
         metadata: {
           beatId: beat.id,
           licenseTierId: tier.id,
@@ -201,6 +211,62 @@ ordersRouter.get("/mine", requireAuth, async (req, res, next) => {
     next(err);
   }
 });
+
+ordersRouter.get(
+  "/sales",
+  requireAuth,
+  requireRole("PRODUCER"),
+  async (req, res, next) => {
+    try {
+      const orders = await prisma.order.findMany({
+        where: {
+          status: "COMPLETED",
+          beat: { producerId: req.user!.id },
+        },
+        orderBy: { createdAt: "desc" },
+        include: {
+          beat: { select: { id: true, title: true } },
+          buyer: { select: { id: true, displayName: true } },
+          licenseTier: { select: { id: true, tierType: true } },
+        },
+      });
+
+      let totalGrossCents = 0;
+      let totalPlatformFeeCents = 0;
+      let totalNetPayoutCents = 0;
+
+      const sales = orders.map((order) => {
+        const breakdown = calculateFeeBreakdown(order.amountPaidCents);
+        totalGrossCents += breakdown.grossCents;
+        totalPlatformFeeCents += breakdown.platformFeeCents;
+        totalNetPayoutCents += breakdown.producerNetCents;
+
+        return {
+          id: order.id,
+          createdAt: order.createdAt,
+          amountPaidCents: breakdown.grossCents,
+          platformFeeCents: breakdown.platformFeeCents,
+          netPayoutCents: breakdown.producerNetCents,
+          beat: order.beat,
+          buyer: order.buyer,
+          licenseTier: order.licenseTier,
+        };
+      });
+
+      res.status(200).json({
+        summary: {
+          salesCount: sales.length,
+          totalGrossCents,
+          totalPlatformFeeCents,
+          totalNetPayoutCents,
+        },
+        sales,
+      });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
 
 ordersRouter.get("/:id/downloads", requireAuth, async (req, res, next) => {
   try {
